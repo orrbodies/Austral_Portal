@@ -11,7 +11,7 @@ const SOURCE_COLORS = { "Austral": "#E07020", "Historical": "#3d6480", "datashed
 const PORTFOLIO_COLOURS = {
   "Austral":          { stroke: "#e0a020", fill: "#e0b05c" },
   "Copper Resources": { stroke: "#1e9e70", fill: "#3aaa8e" },
-  "Hammer Metals":    { stroke: "#7a3faa", fill: "#9b6fca" },
+  "Hammer Metals":    { stroke: "#0088cc", fill: "#44aadd" },
 };
 const LABEL_ZOOM = 13; // show hole labels at this zoom and closer
 

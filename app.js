@@ -8,6 +8,11 @@ const PAGE_SIZE = 100;
 const FETCH_CHUNK = 1000;
 const ID_CHUNK = 150; // hole_ids per .in() query, keeps URLs safely short
 const SOURCE_COLORS = { "Austral": "#E07020", "Historical": "#3d6480", "datashed": "#7b5ea7" };
+const PORTFOLIO_COLOURS = {
+  "Austral":          { stroke: "#e0a020", fill: "#e0b05c" },
+  "Copper Resources": { stroke: "#1e9e70", fill: "#3aaa8e" },
+  "Hammer Metals":    { stroke: "#7a3faa", fill: "#9b6fca" },
+};
 const LABEL_ZOOM = 13; // show hole labels at this zoom and closer
 
 /* Grade colour ramps - EDIT RANGES/COLOURS HERE.
@@ -179,6 +184,7 @@ function pivotAssays(samplesRows, assayRows) {
 /* ================= MAP ================= */
 
 let map = null, holeLayer = null, tenementLayer = null, prospectLayer = null, drawLayer = null, basemaps = {};
+let portfolioLayers = {};
 let allHoles = [];
 let markerByHole = new Map();
 let prospectMarkers = [];
@@ -246,8 +252,20 @@ function initMap() {
   $("f-planned-only").addEventListener("change", renderHoles);
   $("f-holetype").addEventListener("change", renderHoles);
   $("colour-mode").addEventListener("change", () => { renderLegend(); renderHoles(); });
-  $("f-tenements").addEventListener("change", (e) =>
-    e.target.checked ? tenementLayer.addTo(map) : map.removeLayer(tenementLayer));
+  $("f-tenements").addEventListener("change", (e) => {
+    const on = e.target.checked;
+    document.querySelectorAll(".f-portfolio").forEach((cb) => { cb.disabled = !on; });
+    Object.entries(portfolioLayers).forEach(([name, lg]) => {
+      const cb = document.querySelector(`.f-portfolio[value="${name}"]`);
+      if (on && cb?.checked) lg.addTo(map); else map.removeLayer(lg);
+    });
+  });
+  document.querySelectorAll(".f-portfolio").forEach((cb) =>
+    cb.addEventListener("change", (e) => {
+      const lg = portfolioLayers[e.target.value];
+      if (!lg) return;
+      e.target.checked ? lg.addTo(map) : map.removeLayer(lg);
+    }));
   $("f-prospects").addEventListener("change", (e) => {
     if (e.target.checked) { prospectLayer.addTo(map); updateProspectLabels(); }
     else map.removeLayer(prospectLayer);
@@ -379,22 +397,29 @@ function holePopup(h) {
 
 async function loadTenements() {
   const rows = await fetchAll(() => sb.from("tenements").select(
-    "tenement_number,tenement_type,status,minerals,holder_name,area_ha,expiry_date,geom_wkt"));
+    "tenement_number,tenement_type,status,minerals,holder_name,area_ha,expiry_date,geom_wkt,portfolio"));
+  portfolioLayers = {};
   for (const t of rows) {
     const polys = parseMultiPolygon(t.geom_wkt);
     if (!polys.length) continue;
+    const portfolio = t.portfolio || "Austral";
+    const colours = PORTFOLIO_COLOURS[portfolio] || PORTFOLIO_COLOURS["Austral"];
     const isML = t.tenement_type === "ML";
-    const layer = L.polygon(polys, {
-      color: isML ? "#E07020" : "#e0b05c", weight: isML ? 2 : 1.5,
-      fillOpacity: isML ? 0.05 : 0.02,
-      dashArray: isML ? null : "6 4",
+    const isApp = (t.status || "").toLowerCase().includes("application");
+    const poly = L.polygon(polys, {
+      color: colours.stroke,
+      fillColor: colours.fill,
+      weight: isML ? 2 : 1.5,
+      fillOpacity: isML ? 0.08 : 0.02,
+      dashArray: isApp ? "3 6" : (isML ? null : "6 4"),
     });
-    layer.bindPopup(() => {
+    poly.bindPopup(() => {
       const n = allHoles.filter((h) => h.tenement === t.tenement_number).length;
       return `<div class="popup-hole">${t.tenement_number}</div>
       <dl class="popup-grid">
         <dt>Type</dt><dd>${t.tenement_type || "\u2014"}</dd>
         <dt>Status</dt><dd>${t.status || "\u2014"}</dd>
+        <dt>Portfolio</dt><dd>${portfolio}</dd>
         <dt>Holder</dt><dd>${t.holder_name || "\u2014"}</dd>
         <dt>Minerals</dt><dd>${t.minerals || "\u2014"}</dd>
         <dt>Area</dt><dd>${t.area_ha ? t.area_ha.toLocaleString() + " ha" : "\u2014"}</dd>
@@ -403,7 +428,10 @@ async function loadTenements() {
       </dl>
       <p class="popup-tip">Data tab \u2192 Tenement filter to browse/export these holes.</p>`;
     }, { maxWidth: 300 });
-    tenementLayer.addLayer(layer);
+    if (!portfolioLayers[portfolio]) {
+      portfolioLayers[portfolio] = L.layerGroup().addTo(map);
+    }
+    portfolioLayers[portfolio].addLayer(poly);
   }
 }
 

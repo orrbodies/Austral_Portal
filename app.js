@@ -7,7 +7,7 @@ const $ = (id) => document.getElementById(id);
 const PAGE_SIZE = 100;
 const FETCH_CHUNK = 1000;
 const ID_CHUNK = 150; // hole_ids per .in() query, keeps URLs safely short
-const SOURCE_COLORS = { "Austral": "#E07020", "Historical": "#3d6480", "datashed": "#7b5ea7" };
+const SOURCE_COLORS = { "Austral": "#E07020", "Historical": "#3d6480", "datashed": "#7b5ea7", "Hammer": "#2a9d8f" };
 const PORTFOLIO_COLOURS = {
   "Austral":          { stroke: "#e0a020", fill: "#e0b05c" },
   "Copper Resources": { stroke: "#1e9e70", fill: "#3aaa8e" },
